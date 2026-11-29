@@ -6,6 +6,28 @@ Semua berjalan di `http://localhost:3000`.
 
 ## Fitur
 
+## Instalasi
+1. `npm install`
+2. Salin `.env.example` menjadi `.env`, lalu isi nilainya
+3. `npm run setup`
+4. `node scripts/seed-users.js`
+5. `npm start`, lalu buka http://localhost:3000
+
+Akun owner untuk pengujian lokal: `owner@odgj.com` / `odgj12345`.
+Ganti password ini sebelum aplikasi dipakai secara online.
+
+## Pengujian
+Gunakan database uji, jalankan server, lalu di terminal lain jalankan `npm test`.
+
+![Hasil pengujian 15/15](docs/hasil-test.png)
+
+## Perbaikan Keamanan
+- Pendaftaran akun hanya bisa dilakukan oleh owner
+- Tanda tangan webhook pembayaran diperiksa
+- Check-in sebagai staf memeriksa token dan role
+- Nama pelanggan dan opsi pesanan di struk di-escape
+
+
 - 🎨 Desain street-print modern (gradasi, animasi, skeleton, reveal-on-scroll)
 - 🖼️ Tile produk berwarna per kategori + penanda popularitas ("diorder X kali")
 - 🥤 Levelisasi **gula & es** saat memesan (sedikit / normal / banyak)

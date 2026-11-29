@@ -1,0 +1,33 @@
+name: ci
+on:
+  push:
+    branches: [master]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: odgj_street_coffee
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      PAYMENTS_MOCK: "true"
+      REMINDER_DISABLE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run setup
+      - run: node scripts/seed-users.js
+      - run: |
+          node server.js &
+          sleep 5
+          npm test | tee hasil-test.txt
+          grep -q "HASIL: 15/15" hasil-test.txt

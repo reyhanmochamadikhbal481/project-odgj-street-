@@ -28,7 +28,7 @@ function clearRefreshCookie(res) {
   res.clearCookie('refreshToken', { path: '/' });
 }
 
-router.post('/register', async (req, res) => {
+router.post('/register', authenticate, requireRole('owner'), async (req, res) => {
   try {
     const { email, password, full_name, role = 'staff' } = req.body;
 
@@ -55,22 +55,8 @@ router.post('/register', async (req, res) => {
     );
 
     const user = result.rows[0];
-    const accessToken = generateAccessToken(user);
-    const refreshToken = generateRefreshToken();
-    const refreshTokenHash = hashToken(refreshToken);
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-    await pool.query(
-      `INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
-      [user.id, refreshTokenHash, expiresAt]
-    );
-
-    setRefreshCookie(res, refreshToken);
-
     res.status(201).json({
-      user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role },
-      accessToken
+      user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role }
     });
   } catch (err) {
     console.error('[auth/register] error:', err.message);

@@ -11,7 +11,7 @@
     "verify:phase2": "node scripts/verify_phase2.js",
     "verify:phase3": "node scripts/verify_phase3.js",
     "verify:phase4": "node scripts/verify_phase4.js",
-    "test": "node test-all.js"
+    "test": "node tests/test-all.js"
   },
   "keywords": [
     "coffee",

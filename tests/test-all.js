@@ -22,6 +22,10 @@ async function main() {
 
   let passed = 0, total = 0;
 
+  // Ambil id menu yang tersedia dari API (jangan ditulis manual)
+  const menu = await (await fetch(`${BASE}/api/menu`)).json();
+  const menuId = menu.find((m) => m.is_available).id;
+
   // 1. Health check
   total++;
   if (await test('Health check /api/health', async () => {
@@ -92,7 +96,7 @@ async function main() {
       body: JSON.stringify({
         customer_name: 'Verif Test',
         notes: 'Gula normal, Es normal',
-        items: [{ id: 36, qty: 1, options: 'Gula normal · Es normal' }], // Es Kopi Item (available)
+        items: [{ id: menuId, qty: 1, options: 'Gula normal · Es normal' }],
       }),
     });
     const d = await r.json();
@@ -133,7 +137,7 @@ async function main() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         customer_name: 'WS Test', notes: '',
-        items: [{ id: 31, qty: 1, options: 'Gula normal · Es normal' }], // Kopi Susu Vanila
+        items: [{ id: menuId, qty: 1, options: 'Gula normal · Es normal' }],
       }),
     });
     const d = await r.json();
@@ -175,7 +179,7 @@ async function main() {
     // Buat user cashier
     await fetch(`${BASE}/api/auth/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ email: 'cashier@test.com', password: 'pass1234', full_name: 'Cashier', role: 'cashier' }),
     });
     const login = await fetch(`${BASE}/api/auth/login`, {
@@ -193,7 +197,7 @@ async function main() {
   if (await test('RBAC: Role staff DITOLAK GET /api/orders (403)', async () => {
     await fetch(`${BASE}/api/auth/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ email: 'staff@test.com', password: 'pass1234', full_name: 'Staff', role: 'staff' }),
     });
     const login = await fetch(`${BASE}/api/auth/login`, {

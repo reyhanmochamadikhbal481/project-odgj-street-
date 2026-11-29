@@ -275,6 +275,13 @@ router.post('/webhook', async (req, res) => {
 
     const { transaction_id, order_id, transaction_status, fraud_status, gross_amount } = payload;
 
+    const expected = crypto.createHash('sha512')
+      .update(`${order_id}${payload.status_code}${gross_amount}${MIDTRANS_SERVER_KEY}`)
+      .digest('hex');
+    if (payload.signature_key !== expected) {
+      return res.status(403).send('Invalid signature');
+    }
+
     if (!transaction_id || !order_id) {
       return res.status(400).send('Missing transaction_id or order_id');
     }

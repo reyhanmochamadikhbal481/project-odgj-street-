@@ -1,7 +1,7 @@
 const express = require('express');
 const QRCode = require('qrcode');
 const pool = require('../config/db');
-const { authenticate, requireRole } = require('../middleware/auth');
+const { authenticate, requireRole, optionalAuth } = require('../middleware/auth');
 const slotService = require('../services/slotService');
 
 const router = express.Router();
@@ -364,11 +364,11 @@ router.post('/:id/pay', authenticate, requireRole('owner', 'manager', 'barista')
 });
 
 // POST /api/reservations/:id/checkin — check-in meja via QR (publik; staf dgn Authorization boleh di luar jendela)
-router.post('/:id/checkin', async (req, res) => {
+router.post('/:id/checkin', optionalAuth, async (req, res) => {
   try {
     const reservationId = Number(req.params.id);
     if (!Number.isInteger(reservationId)) return res.status(400).json({ error: 'ID tidak valid.' });
-    const isStaff = Boolean(req.headers.authorization);
+    const isStaff = ['owner', 'manager', 'barista', 'cashier'].includes(req.user?.role);
 
     const result = await pool.query(
       `SELECT r.id, r.booking_code, r.status, r.guest_name, r.party_size,
