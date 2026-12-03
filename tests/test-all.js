@@ -89,6 +89,7 @@ async function main() {
   // 7. Order publik (customer)
   total++;
   let orderId = 0, queueNum = 0;
+  let wsOrderId = 0;
   if (await test('Order: POST /api/orders (publik, customer)', async () => {
     const r = await fetch(`${BASE}/api/orders`, {
       method: 'POST',
@@ -142,6 +143,7 @@ async function main() {
     });
     const d = await r.json();
     await new Promise(r => setTimeout(r, 300));
+    wsOrderId = d.id;
     if (!gotNew) throw new Error('order:new tidak diterima');
   })) passed++;
 
@@ -209,6 +211,16 @@ async function main() {
     const r = await fetch(`${BASE}/api/orders`, { headers: { Authorization: `Bearer ${accessToken}` } });
     if (r.status !== 403) throw new Error(`Staff status ${r.status}, harap 403`);
   })) passed++;
+
+  // Beres-beres: tutup pesanan buatan tes
+  for (const id of [orderId, wsOrderId].filter(Boolean)) {
+    const r = await fetch(`${BASE}/api/orders/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ status: 'selesai' }),
+    });
+    console.log(r.ok ? 'Pesanan tes ditutup: ' + id : 'Gagal menutup ' + id + ' (status ' + r.status + ')');
+  }
 
   // 15. Logout
   total++;
