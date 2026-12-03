@@ -186,7 +186,7 @@ router.get('/:id/receipt', authenticate, requireRole('owner', 'manager', 'barist
     const rows = order.items.map(i => `<tr><td>${esc(i.name)} x${i.qty}<br><small>${esc(i.options)}</small></td><td align="right">${fmt(i.subtotal)}</td></tr>`).join('');
     res.setHeader('Content-Type', 'text/html');
     res.send(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Struk #${order.queue_number}</title><style>body{font-family:monospace;width:80mm;margin:0 auto;font-size:12px}table{width:100%;border-collapse:collapse}h2,h3{text-align:center;margin:4px}p{text-align:center}@media print{.noprint{display:none}}</style></head><body>
-      <h2>ODGJ STREET COFFEE</h2><p>Jl. Trotoar Sejahtera No.7<br>Antrean #${String(order.queue_number).padStart(2, '0')} — ${esc(order.customer_name)}<br>${new Date(order.created_at).toLocaleString('id-ID')}</p><hr>
+      <h2>ODGJ STREET COFFEE</h2><p>Vila Gading Harapan Blok BD 14 No. 11, RT 02 RW 046,<br>Kelurahan Bahagia, Kecamatan Babelan, Kabupaten Bekasi<br>Antrean #${String(order.queue_number).padStart(2, '0')} — ${esc(order.customer_name)}<br>${new Date(order.created_at).toLocaleString('id-ID')}</p><hr>
       <table>${rows}</table><hr>
       <table><tr><td><b>TOTAL</b></td><td align="right"><b>${fmt(order.total)}</b></td></tr></table>
       <p>Status: ${order.status} · Bayar: ${order.pay_status || 'cash di gerobak'}</p>

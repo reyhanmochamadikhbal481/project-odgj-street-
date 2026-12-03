@@ -1,17 +1,105 @@
 # Dependencies
 node_modules/
-
-# Environment (jangan commit password ke git)
-.env
-
-# Log
-*.log
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+
+# Environment variables
+.env
+.env.local
+.env.production
+.env.test
+
+# Logs
+logs/
+*.log
+server.log
+server.err
+server-test.log
+server-test.err
+
+# Database backups
+backups/
+*.sql
+*.dump
 
 # OS
 .DS_Store
 Thumbs.db
-# File sementara / hasil test
-*.err
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.project
+.settings/
+
+# Test
+coverage/
+.nyc_output/
 test-qr.png
-server-test.log
+test-results/
+
+# Build
+dist/
+build/
+*.tsbuildinfo
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Docker
+.dockerignore
+
+# PM2
+.pm2/
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Optional npm cache directory
+.npm
+
+# Optional eslint cache
+.eslintcache
+
+# Optional REPL history
+.node_repl_history
+
+# Output of 'npm pack'
+*.tgz
+
+# Yarn
+.yarn-integrity
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+
+# Hosting backup
+ODGJ-Hosting/
+
+# Redis
+dump.rdb
+
+# Secrets
+secrets/
+*.key
+*.pem
+*.crt
+*.p12
+
+# Generated files
+generated/
+public/receipts/*.html
+
+odgj-street-coffee/
+uts-perbaikan/

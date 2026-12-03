@@ -40,7 +40,13 @@
 <div id="adminApp" style="display:none;">
 <header class="a-nav">
   <div class="wrap a-nav-row">
+    <button class="a-sidebar-open" id="sidebarOpenBtn" aria-label="Buka menu navigasi">☰</button>
     <a href="/" class="a-brand"><span class="a-dot"></span>ODGJ <em>BARISTA</em></a>
+    <div id="themeToggle" class="a-theme-toggle">
+      <button id="themeBtn" class="btn ghost" type="button">
+        🌓 Mode: <span id="themeText">Dark</span>
+      </button>
+    </div>
     <div class="a-live" id="liveDot">● CONNECTING...</div>
     <div id="userInfo" class="a-user"></div>
     <button id="logoutBtn" class="a-btn-logout">Keluar</button>
@@ -66,8 +72,8 @@
     <li><button class="a-sidebar-btn" data-view="reports"><span class="a-sidebar-icon">📊</span> Laporan</button></li>
     <li><button class="a-sidebar-btn" data-view="users" id="usersNav"><span class="a-sidebar-icon">👥</span> Pengguna</button></li>
   </ul>
-  <button class="a-sidebar-overlay" id="sidebarOverlay" aria-label="Tutup sidebar"></button>
 </nav>
+<button class="a-sidebar-overlay" id="sidebarOverlay" aria-label="Tutup sidebar"></button>
 
 <main class="wrap a-main">
   <!-- Orders View (default) -->
@@ -313,17 +319,23 @@
         </div>
       </div>
       <!-- ═══════════════════════════════════════════════════════════════ -->
-      <!-- 🖼️  GANTI FOTO MENU: Edit URL di bawah atau pakai Admin Panel     -->
+      <!-- 🖼️  FOTO MENU: Upload file atau paste URL gambar dari internet  -->
       <!-- ═══════════════════════════════════════════════════════════════ -->
       <div class="field">
-        <label>URL Foto <small>(paste link gambar dari internet atau upload)</small></label>
-        <input type="url" id="menuPhotoUrl" placeholder="https://contoh.com/gambar.jpg" maxlength="500">
-        <div id="menuPhotoPreview" style="margin-top:8px; width:100%; height:180px; background:var(--asphalt); border:1px dashed var(--line-strong); display:flex; align-items:center; justify-content:center; overflow:hidden;">
+        <label>Foto Menu</label>
+        <div style="display:flex; gap:8px; margin-bottom:8px;">
+          <input type="file" id="menuPhotoFile" accept="image/jpeg,image/jpg,image/png,image/webp,image/gif" style="flex:1;">
+          <button type="button" id="uploadPhotoBtn" class="btn ghost" style="white-space:nowrap;">📤 Upload</button>
+        </div>
+        <div style="position:relative;">
+          <input type="url" id="menuPhotoUrl" placeholder="Atau paste URL: https://contoh.com/gambar.jpg" maxlength="500">
+          <small style="color:var(--concrete); display:block; margin-top:4px;">
+            💡 Upload file gambar atau paste URL dari internet
+          </small>
+        </div>
+        <div id="menuPhotoPreview" style="margin-top:8px; width:100%; height:180px; background:var(--asphalt); border:1px dashed var(--line-strong); display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:4px;">
           <span style="color:var(--concrete); font-size:13px;">Preview foto muncul di sini</span>
         </div>
-        <small style="color:var(--concrete); display:block; margin-top:4px;">
-          💡 Tips: Pakai https://images.unsplash.com/... atau link gambar dari Google Images. Kosongkan jika tidak pakai foto.
-        </small>
       </div>
       <div class="field-row">
         <label class="checkbox-field">
@@ -546,6 +558,8 @@
     </form>
   </div>
 </div>
+
+</div><!-- /#adminApp -->
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="js/admin.js"></script>

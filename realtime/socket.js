@@ -5,9 +5,10 @@ const { verifyAccessToken } = require('../config/auth');
 let io = null;
 
 function initSocket(httpServer) {
+  const allowedOrigin = process.env.APP_BASE_URL || 'http://localhost:3000';
   io = new Server(httpServer, {
     cors: {
-      origin: '*',
+      origin: allowedOrigin,
       methods: ['GET', 'POST'],
       credentials: true,
     },

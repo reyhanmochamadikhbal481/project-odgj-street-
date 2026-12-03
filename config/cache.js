@@ -54,7 +54,10 @@ async function cacheDel(prefixOrKey) {
           await redisClient.del(k);
         }
       } else {
-        await redisClient.del(prefixOrKey);
+        // If no wildcard, treat as prefix anyway for consistency
+        for await (const k of redisClient.scanIterator({ MATCH: prefixOrKey + '*' })) {
+          await redisClient.del(k);
+        }
       }
     } catch { /* abaikan */ }
   }
@@ -62,7 +65,8 @@ async function cacheDel(prefixOrKey) {
     const prefix = prefixOrKey.slice(0, -1);
     for (const k of [...memory.keys()]) if (k.startsWith(prefix)) memory.delete(k);
   } else {
-    memory.delete(prefixOrKey);
+    // If no wildcard, treat as prefix anyway for consistency
+    for (const k of [...memory.keys()]) if (k.startsWith(prefixOrKey)) memory.delete(k);
   }
 }
 

@@ -3,7 +3,7 @@
    Cache aset + runtime cache menu API + offline fallback + BG Sync
    ============================================================ */
 
-const CACHE = 'odgj-v3';
+const CACHE = 'odgj-v5';
 const ASSETS = [
   './',
   './index.html',

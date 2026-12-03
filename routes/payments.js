@@ -299,29 +299,22 @@ router.post('/webhook', async (req, res) => {
     const mappedStatus = mapMidtransStatus(transaction_status, fraud_status);
 
     if (isDeposit) {
-      // Handle deposit payment
+      // Handle deposit payment - idempotent upsert via ON CONFLICT
+      const paidAt = mappedStatus === 'settlement' ? new Date() : null;
       const dpRes = await pool.query(
-        `SELECT * FROM deposit_payments WHERE reservation_id = $1 AND gateway_ref = $2`,
-        [internalId, transaction_id]
+        `INSERT INTO deposit_payments (reservation_id, amount, method, gateway, gateway_ref, status, raw_payload, paid_at)
+         VALUES ($1, $2, 'qris', 'midtrans', $3, $4, $5, $6)
+         ON CONFLICT (gateway_ref) DO UPDATE SET
+           status = EXCLUDED.status,
+           raw_payload = EXCLUDED.raw_payload,
+           paid_at = EXCLUDED.paid_at,
+           updated_at = NOW()
+         RETURNING *`,
+        [internalId, Number(gross_amount) || 0, transaction_id, mappedStatus, JSON.stringify(payload), paidAt]
       );
+      const depositPayment = dpRes.rows[0];
 
-      if (dpRes.rowCount === 0) {
-        // Buat deposit payment baru (idempotent fallback)
-        await pool.query(
-          `INSERT INTO deposit_payments (reservation_id, amount, method, gateway, gateway_ref, status, raw_payload, paid_at)
-           VALUES ($1, $2, 'qris', 'midtrans', $3, $4, $5, $6)`,
-          [internalId, Number(gross_amount) || 0, transaction_id, mappedStatus, JSON.stringify(payload), mappedStatus === 'settlement' ? new Date() : null]
-        );
-      } else {
-        // Update existing
-        await pool.query(
-          `UPDATE deposit_payments SET status = $1, raw_payload = $2, paid_at = $3, updated_at = NOW()
-           WHERE id = $4`,
-          [mappedStatus, JSON.stringify(payload), mappedStatus === 'settlement' ? new Date() : null, dpRes.rows[0].id]
-        );
-      }
-
-      // Jika settlement → auto-confirm reservasi
+      // Jika settlement → auto-confirm reservasi (only on transition to settlement)
       if (transaction_status === 'settlement' && fraud_status !== 'deny') {
         await pool.query(`UPDATE reservations SET status = 'confirmed' WHERE id = $1`, [internalId]);
         
@@ -334,30 +327,21 @@ router.post('/webhook', async (req, res) => {
         });
       }
     } else {
-      // Handle order payment (existing logic)
+      // Handle order payment - idempotent upsert via ON CONFLICT
       const payRes = await pool.query(
-        `SELECT * FROM payments WHERE order_id = $1 AND gateway_ref = $2`,
-        [internalId, transaction_id]
+        `INSERT INTO payments (order_id, method, gateway, gateway_ref, amount, status, raw_payload, paid_at)
+         VALUES ($1, 'qris', 'midtrans', $2, $3, $4, $5, $6)
+         ON CONFLICT (gateway_ref) DO UPDATE SET
+           status = EXCLUDED.status,
+           raw_payload = EXCLUDED.raw_payload,
+           paid_at = EXCLUDED.paid_at,
+           updated_at = NOW()
+         RETURNING *`,
+        [internalId, transaction_id, gross_amount, mappedStatus, JSON.stringify(payload), new Date()]
       );
+      const payment = payRes.rows[0];
 
-      let payment;
-      if (payRes.rowCount === 0) {
-        payment = (await pool.query(
-          `INSERT INTO payments (order_id, method, gateway, gateway_ref, amount, status, raw_payload, paid_at)
-           VALUES ($1, 'qris', 'midtrans', $2, $3, $4, $5, $6)
-           RETURNING *`,
-          [internalId, transaction_id, gross_amount, mappedStatus, JSON.stringify(payload), new Date()]
-        )).rows[0];
-      } else {
-        payment = payRes.rows[0];
-        await pool.query(
-          `UPDATE payments SET status = $1, raw_payload = $2, paid_at = $3, updated_at = NOW()
-           WHERE id = $4`,
-          [mappedStatus, JSON.stringify(payload), new Date(), payment.id]
-        );
-      }
-
-      // Jika settlement → emit OrderPaid event
+      // Jika settlement → emit OrderPaid event (only on transition to settlement)
       if (transaction_status === 'settlement' && fraud_status !== 'deny') {
         const orderRes = await pool.query(
           `SELECT id, total FROM orders WHERE id = $1`,

@@ -8,15 +8,21 @@ const SLOT_START_HOUR = 15;       // slot pertama 15.00
 const SLOT_COUNT = 9;             // 15.00 .. 23.00
 const ACTIVE_STATUS = `('pending','confirmed','paid','seated')`;
 
-// 'YYYY-MM-DD' + 'HH:MM(:SS)' + menit → 'YYYY-MM-DD HH:MM:SS' (naik hari bila lewat tengah malam)
+// 'YYYY-MM-DD' + 'HH:MM(:SS)' + menit → 'YYYY-MM-DD HH:MM:SS' (UTC, handle midnight crossing)
 function addMinutes(dateStr, timeStr, mins) {
   const t = timeStr.length === 5 ? `${timeStr}:00` : timeStr;
   const [y, m, d] = dateStr.split('-').map(Number);
   const [hh, mm, ss] = t.split(':').map(Number);
-  const dt = new Date(y, m - 1, d, hh, mm, ss, 0);
-  dt.setMinutes(dt.getMinutes() + mins);
+  const dt = new Date(Date.UTC(y, m - 1, d, hh, mm, ss));
+  dt.setUTCMinutes(dt.getUTCMinutes() + mins);
   const p = (n) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
+  return `${dt.getUTCFullYear()}-${p(dt.getUTCMonth() + 1)}-${p(dt.getUTCDate())} ${p(dt.getUTCHours())}:${p(dt.getUTCMinutes())}:${p(dt.getUTCSeconds())}`;
+}
+
+// Parse timestamp string to UTC minutes since epoch (for comparisons)
+function tsToMinutes(ts) {
+  const dt = new Date(ts + 'Z');
+  return Math.floor(dt.getTime() / 60000);
 }
 
 function isWeekdayOpen() { return true; } // buka tiap hari
@@ -45,9 +51,17 @@ function slotStartFor(timeNorm) {
   return `${p(Math.floor(startM / 60))}:${p(startM % 60)}:00`;
 }
 
+// Normalize date to YYYY-MM-DD in UTC
+function normalizeDate(dateStr) {
+  const dt = new Date(dateStr + 'T00:00:00Z');
+  const p = (n) => String(n).padStart(2, '0');
+  return `${dt.getUTCFullYear()}-${p(dt.getUTCMonth() + 1)}-${p(dt.getUTCDate())}`;
+}
+
 // Ketersediaan publik utk satu tanggal → dipakai halaman /reserve (chips slot + pilih meja)
 async function getAvailability(date) {
-  const dow = new Date(`${date}T00:00:00`).getDay();
+  const normDate = normalizeDate(date);
+  const dow = new Date(`${normDate}T00:00:00Z`).getUTCDay();
   await ensureSlots(dow);
 
   const slotsRes = await pool.query(
@@ -55,11 +69,11 @@ async function getAvailability(date) {
      WHERE day_of_week = $1 ORDER BY start_ts`, [dow]);
   const day = await pool.query(
     `SELECT COALESCE(SUM(party_size),0)::int AS booked
-     FROM reservations WHERE reservation_date = $1 AND status IN ${ACTIVE_STATUS}`, [date]);
+     FROM reservations WHERE reservation_date = $1 AND status IN ${ACTIVE_STATUS}`, [normDate]);
 
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const todayStr = normalizeDate(now.toISOString().slice(0, 10));
+  const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
 
   const slots = [];
   for (const s of slotsRes.rows) {
@@ -73,7 +87,7 @@ async function getAvailability(date) {
       `SELECT COALESCE(SUM(party_size),0)::int AS booked FROM reservations
        WHERE reservation_date = $1 AND status IN ${ACTIVE_STATUS}
          AND reservation_time >= $2::time AND reservation_time < ($2::time + INTERVAL '60 minutes')`,
-      [date, `${start}:00`]);
+      [normDate, `${start}:00`]);
     const booked = bookedRes.rows[0].booked;
 
     const freeRes = await pool.query(
@@ -83,11 +97,11 @@ async function getAvailability(date) {
          WHERE rt.table_id = t.id AND r.reservation_date = $1 AND r.status IN ${ACTIVE_STATUS}
            AND rt.from_ts < $3::timestamp AND rt.to_ts > $2::timestamp
        ) ORDER BY t.capacity ASC`,
-      [date, addMinutes(date, start, 0), addMinutes(date, start, SESSION_MIN)]);
+      [normDate, addMinutes(normDate, start, 0), addMinutes(normDate, start, SESSION_MIN)]);
 
     let status = 'open';
     if (s.is_closed) status = 'closed';
-    else if (date === todayStr && startMin <= nowMin) status = 'past';
+    else if (normDate === todayStr && startMin <= nowMin) status = 'past';
     else if (booked >= s.capacity) status = 'full';
 
     slots.push({
@@ -99,7 +113,7 @@ async function getAvailability(date) {
   }
 
   return {
-    date,
+    date: normDate,
     session_minutes: SESSION_MIN,
     day_capacity: DAY_CAPACITY,
     day_booked: day.rows[0].booked,
@@ -114,7 +128,8 @@ async function validateBooking({ date, time, party }) {
   if (!startSlot) {
     throw Object.assign(new Error('Di luar jam operasional (15.00–01.00). Pilih slot yang tersedia.'), { status: 400 });
   }
-  const dow = new Date(`${date}T00:00:00`).getDay();
+  const normDate = normalizeDate(date);
+  const dow = new Date(`${normDate}T00:00:00Z`).getUTCDay();
   await ensureSlots(dow);
 
   const slotRes = await pool.query(
@@ -128,10 +143,11 @@ async function validateBooking({ date, time, party }) {
     throw Object.assign(new Error('Slot tersebut ditutup (libur). Pilih jam lain.'), { status: 409 });
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = normalizeDate(new Date().toISOString().slice(0, 10));
   const [sh, sm] = startSlot.split(':').map(Number);
   const now = new Date();
-  if (date < todayStr || (date === todayStr && sh * 60 + sm < now.getHours() * 60 + now.getMinutes() - 15)) {
+  const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (normDate < todayStr || (normDate === todayStr && sh * 60 + sm < nowMin - 15)) {
     throw Object.assign(new Error('Jam tersebut sudah lewat. Pilih jam mendatang.'), { status: 400 });
   }
 
@@ -139,24 +155,25 @@ async function validateBooking({ date, time, party }) {
     `SELECT COALESCE(SUM(party_size),0)::int AS booked FROM reservations
      WHERE reservation_date = $1 AND status IN ${ACTIVE_STATUS}
        AND reservation_time >= $2::time AND reservation_time < ($2::time + INTERVAL '60 minutes')`,
-    [date, startSlot]);
+    [normDate, startSlot]);
   if (bookedRes.rows[0].booked + party > slot.capacity) {
     throw Object.assign(new Error(`Slot ${startSlot.slice(0, 5)} tinggal ${Math.max(0, slot.capacity - bookedRes.rows[0].booked)} kursi. Pilih jam lain.`), { status: 409 });
   }
 
   const dayRes = await pool.query(
     `SELECT COALESCE(SUM(party_size),0)::int AS booked FROM reservations
-     WHERE reservation_date = $1 AND status IN ${ACTIVE_STATUS}`, [date]);
+     WHERE reservation_date = $1 AND status IN ${ACTIVE_STATUS}`, [normDate]);
   if (dayRes.rows[0].booked + party > DAY_CAPACITY) {
     throw Object.assign(new Error(`Kapasitas hari itu penuh (maks ${DAY_CAPACITY} orang).`), { status: 409 });
   }
 
-  return { timeNorm, fromTs: addMinutes(date, timeNorm, 0), toTs: addMinutes(date, timeNorm, SESSION_MIN) };
+  return { timeNorm, fromTs: addMinutes(normDate, timeNorm, 0), toTs: addMinutes(normDate, timeNorm, SESSION_MIN) };
 }
 
 // Pilih meja bebas utk jendela waktu (atau validasi table_id pilihan tamu).
 // `db` opsional: pass klien transaksi (BEGIN/COMMIT) saat booking.
 async function pickFreeTable(date, fromTs, toTs, party, wantedId = null, db = pool) {
+  const normDate = normalizeDate(date);
   const q = (extra) => `
     SELECT t.id, t.name, t.capacity FROM tables t
     WHERE t.is_active = TRUE AND t.capacity >= $4 AND NOT EXISTS (
@@ -165,14 +182,14 @@ async function pickFreeTable(date, fromTs, toTs, party, wantedId = null, db = po
         AND rt.from_ts < $3::timestamp AND rt.to_ts > $2::timestamp
     ) ${extra} ORDER BY t.capacity ASC LIMIT 1`;
   if (wantedId) {
-    const r = await db.query(q('AND t.id = $5'), [date, fromTs, toTs, party, wantedId]);
+    const r = await db.query(q('AND t.id = $5'), [normDate, fromTs, toTs, party, wantedId]);
     if (r.rowCount === 0) {
       throw Object.assign(new Error('Meja pilihan tidak tersedia pada jam itu.'), { status: 409 });
     }
     return r.rows[0];
   }
-  const r = await db.query(q(''), [date, fromTs, toTs, party]);
+  const r = await db.query(q(''), [normDate, fromTs, toTs, party]);
   return r.rowCount ? r.rows[0] : null;
 }
 
-module.exports = { SESSION_MIN, DAY_CAPACITY, addMinutes, ensureSlots, getAvailability, validateBooking, pickFreeTable, ACTIVE_STATUS };
+module.exports = { SESSION_MIN, DAY_CAPACITY, addMinutes, ensureSlots, getAvailability, validateBooking, pickFreeTable, ACTIVE_STATUS, normalizeDate };

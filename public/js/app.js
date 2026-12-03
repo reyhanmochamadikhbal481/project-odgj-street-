@@ -378,9 +378,12 @@ function countUp(el, target, fmt) {
 
 function setScanStatus(health) {
   const target = $('scanCount');
-  if (health && health.status === 'ok') {
-    const time = new Date(health.db).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  if (health && health.database && health.database.serverTime) {
+    const time = new Date(health.database.serverTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     target.textContent = `● ${time}`;
+  } else if (health && health.status === 'ok') {
+    // Fallback: gunakan timestamp utk status ok
+    target.textContent = '● ONLINE';
   } else {
     target.textContent = '● OFFLINE';
   }

@@ -65,6 +65,14 @@ async function main() {
     console.log('[setup] migrasi fase-4 (reminder logs) diterapkan.');
   }
 
+  // Migrasi fase 5 (idempotency deposit_payments) — idempotent
+  const phase5Path = path.join(__dirname, '..', 'db', 'migration_phase5_idempotency.sql');
+  if (fs.existsSync(phase5Path)) {
+    const phase5Sql = fs.readFileSync(phase5Path, 'utf8');
+    await db.query(phase5Sql);
+    console.log('[setup] migrasi fase-5 (idempotency) diterapkan.');
+  }
+
   // Seed hanya kalau tabel menu masih kosong (agar tidak duplikat)
   const count = await db.query('SELECT COUNT(*)::int AS n FROM menu_items');
   if (count.rows[0].n === 0) {

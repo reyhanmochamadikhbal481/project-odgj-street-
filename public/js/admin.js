@@ -211,7 +211,7 @@ async function loadTables() {
 function renderTables() {
   const board = document.getElementById('tablesBoard'); if (!board) return;
   if (tables.length === 0) { board.innerHTML = '<div class="a-empty">Belum ada meja. Tambah meja pertama!</div>'; return; }
-  board.innerHTML = tables.map(t => `<div class="a-card"><div><div class="a-qnum">${t.name}</div><span class="a-id">#${t.id}</span></div><div class="a-info"><h3>${t.name} <span class="a-st">${t.is_active ? 'Aktif' : 'Nonaktif'}</span></h3><div class="a-meta">Kapasitas: ${t.capacity} orang · ${t.location || '—'}</div></div><div class="a-actions" data-id="${t.id}"><button class="a-btn edit" data-id="${t.id}">Edit</button><button class="a-btn delete" data-id="${t.id}" style="background:#fee;color:#c00;">Hapus</button></div></div>`).join('');
+  board.innerHTML = tables.map(t => `<div class="a-card"><div><div class="a-qnum">${escapeHtml(t.name)}</div><span class="a-id">#${t.id}</span></div><div class="a-info"><h3>${escapeHtml(t.name)} <span class="a-st">${t.is_active ? 'Aktif' : 'Nonaktif'}</span></h3><div class="a-meta">Kapasitas: ${t.capacity} orang · ${escapeHtml(t.location || '—')}</div></div><div class="a-actions" data-id="${t.id}"><button class="a-btn edit" data-id="${t.id}">Edit</button><button class="a-btn delete" data-id="${t.id}" style="background:#fee;color:#c00;">Hapus</button></div></div>`).join('');
   board.querySelectorAll('.a-btn.edit').forEach(btn => btn.addEventListener('click', () => openTableModal(btn.dataset.id)));
   board.querySelectorAll('.a-btn.delete').forEach(btn => btn.addEventListener('click', async () => { if (confirm('Hapus meja ini?')) await deleteTable(btn.dataset.id); }));
 }
@@ -272,10 +272,10 @@ function renderReservations() {
     const canCheckin = ['confirmed', 'paid'].includes(r.status);
     const canConfirm = r.status === 'pending';
     const canCancel = !['cancelled', 'no_show', 'seated'].includes(r.status);
-    const dpBadge = (r.deposit_amount > 0) ? `DP ${fmtRp(r.deposit_amount)} (${r.payment_status || 'pending'})` : 'Tanpa DP';
+    const dpBadge = (r.deposit_amount > 0) ? `DP ${fmtRp(r.deposit_amount)} (${escapeHtml(r.payment_status || 'pending')})` : 'Tanpa DP';
     const tbl = r.table_id ? `Meja #${r.table_id}` : 'Tanpa meja';
     const ph = r.guest_phone ? ` · ${escapeHtml(r.guest_phone)}` : '';
-    return `<div class="a-card st-${r.status}"><div><div class="a-qnum">${escapeHtml(r.booking_code)}</div><span class="a-id">#${r.id}</span></div><div class="a-info"><h3>${escapeHtml(r.customer_name || '—')} <span class="a-st">${RES_STATUS_LABEL[r.status] || r.status}</span></h3><div class="a-meta">${fmtDate(r.reservation_date)} · ${String(r.reservation_time).slice(0,5)} · ${r.party_size} orang · ${tbl}${ph}</div><div class="a-meta">Est. ${fmtRp(r.estimated_total)} · ${dpBadge}</div>${r.notes ? `<div class="a-note">📝 ${escapeHtml(r.notes)}</div>` : ''}</div><div class="a-actions" data-id="${r.id}">${canConfirm ? `<button class="a-btn confirm" data-id="${r.id}">✔ Konfirmasi</button>` : ''}${canCheckin ? `<button class="a-btn checkin" data-id="${r.id}">✓ Check-in</button>` : ''}<button class="a-btn detail" data-id="${r.id}">Detail</button>${canCancel ? `<button class="a-btn cancel" data-id="${r.id}" style="background:#fee;color:#c00;">Batal</button>` : ''}</div></div>`;
+    return `<div class="a-card st-${r.status}"><div><div class="a-qnum">${escapeHtml(r.booking_code)}</div><span class="a-id">#${r.id}</span></div><div class="a-info"><h3>${escapeHtml(r.customer_name || '—')} <span class="a-st">${RES_STATUS_LABEL[r.status] || r.status}</span></h3><div class="a-meta">${fmtDate(r.reservation_date)} · ${String(r.reservation_time).slice(0,5)} · ${r.party_size} orang · ${escapeHtml(tbl)}${ph}</div><div class="a-meta">Est. ${fmtRp(r.estimated_total)} · ${dpBadge}</div>${r.notes ? `<div class="a-note">📝 ${escapeHtml(r.notes)}</div>` : ''}</div><div class="a-actions" data-id="${r.id}">${canConfirm ? `<button class="a-btn confirm" data-id="${r.id}">✔ Konfirmasi</button>` : ''}${canCheckin ? `<button class="a-btn checkin" data-id="${r.id}">✓ Check-in</button>` : ''}<button class="a-btn detail" data-id="${r.id}">Detail</button>${canCancel ? `<button class="a-btn cancel" data-id="${r.id}" style="background:#fee;color:#c00;">Batal</button>` : ''}</div></div>`;
   }).join('');
   board.querySelectorAll('.a-btn.checkin').forEach(btn => btn.addEventListener('click', async () => { await checkinReservation(btn.dataset.id); }));
   board.querySelectorAll('.a-btn.detail').forEach(btn => btn.addEventListener('click', async () => { await showReservationDetail(btn.dataset.id); }));
@@ -286,7 +286,7 @@ function renderReservations() {
 function renderPayments() {
   const board = document.getElementById('payBoard'); if (!board) return;
   if (payments.length === 0) { board.innerHTML = '<div class="a-empty">Belum ada pembayaran.</div>'; return; }
-  board.innerHTML = payments.map(p => `<div class="a-card"><div><div class="a-qnum">${p.gateway_ref || '—'}</div><span class="a-id">#${p.id}</span></div><div class="a-info"><h3>Order #${p.order_id} <span class="a-st">${PAY_STATUS_LABEL[p.status] || p.status}</span></h3><div class="a-meta">${fmtTime(p.created_at)} · ${fmtRp(p.amount)}</div><div class="a-meta">Metode: ${p.method} · Gateway: ${p.gateway}</div></div></div>`).join('');
+  board.innerHTML = payments.map(p => `<div class="a-card"><div><div class="a-qnum">${escapeHtml(p.gateway_ref || '—')}</div><span class="a-id">#${p.id}</span></div><div class="a-info"><h3>Order #${p.order_id} <span class="a-st">${PAY_STATUS_LABEL[p.status] || p.status}</span></h3><div class="a-meta">${fmtTime(p.created_at)} · ${fmtRp(p.amount)}</div><div class="a-meta">Metode: ${escapeHtml(p.method)} · Gateway: ${escapeHtml(p.gateway)}</div></div></div>`).join('');
 }
 
 function renderMenuAdmin() {
@@ -519,6 +519,55 @@ function updatePhotoPreview(url) {
   preview.innerHTML = `<img src="${url.trim()}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src='';this.alt='Gagal memuat gambar';this.style.display='none';this.parentElement.innerHTML='<span style=\\'color:var(--cone);font-size:13px\\'>❌ Gagal memuat gambar. Cek URL.</span>'">`;
 }
 
+async function uploadMenuPhoto() {
+  const fileInput = document.getElementById('menuPhotoFile');
+  const file = fileInput.files[0];
+  
+  if (!file) {
+    alert('Pilih file gambar terlebih dahulu.');
+    return;
+  }
+  
+  // Validasi ukuran (max 5MB)
+  if (file.size > 5 * 1024 * 1024) {
+    alert('Ukuran file terlalu besar. Maksimal 5MB.');
+    return;
+  }
+  
+  const formData = new FormData();
+  formData.append('photo', file);
+  
+  const menuId = document.getElementById('menuItemId').value;
+  if (menuId) {
+    formData.append('menu_id', menuId);
+  }
+  
+  try {
+    const response = await fetch(`${API_BASE}/menu/upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` },
+      body: formData
+    });
+    
+    const data = await response.json();
+    
+    if (!response.ok) {
+      alert(data.error || 'Gagal upload gambar.');
+      return;
+    }
+    
+    // Set URL foto yang baru diupload
+    document.getElementById('menuPhotoUrl').value = data.photo_url;
+    updatePhotoPreview(data.photo_url);
+    
+    alert('✅ Upload berhasil!');
+    fileInput.value = ''; // Reset file input
+    
+  } catch (err) {
+    alert('Error upload: ' + err.message);
+  }
+}
+
 async function saveMenu(e) {
   e.preventDefault();
   const id = document.getElementById('menuItemId').value;
@@ -674,7 +723,7 @@ async function loadShifts() {
     const stats = document.getElementById('shiftStats');
     if (stats) stats.innerHTML = `<div class="a-stat"><b>${cur.ok && cur.data ? 'OPEN #' + cur.data.id : 'Tutup'}</b>Status Shift Saya</div><div class="a-stat"><b>${shifts.filter(s => s.status === 'open').length}</b>Open</div>`;
     const board = document.getElementById('shiftBoard');
-    if (board) board.innerHTML = shifts.map(s => `<div class="a-card"><div><div class="a-qnum">#${s.id}</div><span class="a-id">${s.status}</span></div><div class="a-info"><h3>${escapeHtml(s.cashier_name || '')}</h3><div class="a-meta">Buka: ${fmtRp(s.opening_cash)} · Expected: ${s.expected_cash != null ? fmtRp(s.expected_cash) : '—'} · Var: ${s.variance != null ? fmtRp(s.variance) : '—'}</div></div><div class="a-actions">${s.status === 'open' ? `<button class="a-btn" onclick="closeShift(${s.id})">Tutup</button><button class="a-btn" onclick="cashIn(${s.id})">+ Cash</button>` : ''}</div></div>`).join('') || '<div class="a-empty">Belum ada shift.</div>';
+    if (board) board.innerHTML = shifts.map(s => `<div class="a-card"><div><div class="a-qnum">#${s.id}</div><span class="a-id">${escapeHtml(s.status)}</span></div><div class="a-info"><h3>${escapeHtml(s.cashier_name || '')}</h3><div class="a-meta">Buka: ${fmtRp(s.opening_cash)} · Expected: ${s.expected_cash != null ? fmtRp(s.expected_cash) : '—'} · Var: ${s.variance != null ? fmtRp(s.variance) : '—'}</div></div><div class="a-actions">${s.status === 'open' ? `<button class="a-btn" onclick="closeShift(${s.id})">Tutup</button><button class="a-btn" onclick="cashIn(${s.id})">+ Cash</button>` : ''}</div></div>`).join('') || '<div class="a-empty">Belum ada shift.</div>';
   } catch (_) {}
 }
 
@@ -733,6 +782,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('.a-sidebar-btn').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
   document.getElementById('sidebarToggle')?.addEventListener('click', toggleSidebar);
   document.getElementById('sidebarOverlay')?.addEventListener('click', toggleSidebar);
+  document.getElementById('sidebarOpenBtn')?.addEventListener('click', toggleSidebar);
 
   // Filters
   document.getElementById('resStatusFilter')?.addEventListener('change', () => loadReservations());
@@ -745,6 +795,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('menuPhotoUrl')?.addEventListener('input', (e) => {
     updatePhotoPreview(e.target.value);
   });
+
+  // Upload photo button
+  document.getElementById('uploadPhotoBtn')?.addEventListener('click', uploadMenuPhoto);
 
   // Menu CRUD
   document.getElementById('addMenuBtn')?.addEventListener('click', () => openMenuModal());
@@ -868,6 +921,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   const reportDate = document.getElementById('reportDate'); if (reportDate && !reportDate.value) reportDate.value = new Date().toISOString().split('T')[0];
   // Default slot filter = hari ini
   const slotDow = document.getElementById('slotDowFilter'); if (slotDow) slotDow.value = String(new Date().getDay());
+
+  // ===== Light/Dark Mode Switcher =====
+  const themeBtn = document.getElementById('themeBtn');
+  const themeText = document.getElementById('themeText');
+  if (themeBtn && themeText) {
+    const applyTheme = (isLight) => {
+      const html = document.documentElement;
+      if (isLight) {
+        html.classList.add('light');
+        localStorage.setItem('theme', 'light');
+        themeText.textContent = 'Light';
+        themeBtn.classList.add('sun');
+      } else {
+        html.classList.remove('light');
+        localStorage.setItem('theme', 'dark');
+        themeText.textContent = 'Dark';
+        themeBtn.classList.remove('sun');
+      }
+    };
+    const savedTheme = localStorage.getItem('theme');
+    applyTheme(savedTheme === 'light');
+    themeBtn.addEventListener('click', () => applyTheme(!document.documentElement.classList.contains('light')));
+  }
 
   // Check auth
   const authed = await checkAuth();
